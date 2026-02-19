@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pumpkin Insight | Advanced ML Prediction</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <!-- Load Chart.js and Animate.css -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+</head>
+<body>
+
+<div class="app-container animate__animated animate__fadeIn">
+    <div class="hero-section">
+        <h1>Pumpkin Insight</h1>
+        <p>Harness the power of machine learning to accurately classify pumpkin seed species. Enter the morphological features below for real-time analysis.</p>
+        
+        <form id="predictionForm" class="form-grid">
+            {% for feature in features %}
+            <div class="input-group">
+                <label for="{{ feature }}">{{ feature.replace('_', ' ') }}</label>
+                <input type="number" step="any" id="{{ feature }}" name="{{ feature }}" required placeholder="0.00">
+            </div>
+            {% endfor %}
+
+            <button type="submit" class="btn-primary" id="submitBtn">
+                <span class="btn-text">Analyze Features</span>
+                <div class="loader" id="loader"></div>
+            </button>
+        </form>
+    </div>
+
+    <div class="result-section">
+        <div id="welcomeMessage">
+            <p style="color: var(--text-muted);">Awaiting data analysis...</p>
+        </div>
+
+        <div id="predictionResult" class="prediction-box">
+            <p class="prediction-label">Identified Species</p>
+            <h2 id="predictionValue" class="prediction-value">---</h2>
+            
+            <div class="chart-container">
+                <canvas id="featureChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let chart = null;
+
+document.getElementById('predictionForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const submitBtn = document.getElementById('submitBtn');
+    const loader = document.getElementById('loader');
+    const btnText = submitBtn.querySelector('.btn-text');
+    const resultBox = document.getElementById('predictionResult');
+    const welcomeMsg = document.getElementById('welcomeMessage');
+    
+    // UI Loading State
+    submitBtn.disabled = true;
+    loader.style.display = 'block';
+    btnText.style.opacity = '0.5';
+
+    const formData = new FormData(e.target);
+    const data = Object.fromEntries(formData.entries());
+
+    try {
+        const response = await fetch('/api/predict', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            // Update UI
+            welcomeMsg.style.display = 'none';
+            resultBox.classList.add('active');
+            document.getElementById('predictionValue').innerText = result.prediction;
+            
+            updateChart(result.features);
+            
+            // Re-trigger animation
+            resultBox.classList.remove('animate__animated', 'animate__pulse');
+            void resultBox.offsetWidth; // trigger reflow
+            resultBox.classList.add('animate__animated', 'animate__pulse');
+        } else {
+            alert('Error: ' + result.error);
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        alert('Failed to connect to the server.');
+    } finally {
+        submitBtn.disabled = false;
+        loader.style.display = 'none';
+        btnText.style.opacity = '1';
+    }
+});
+
+function updateChart(features) {
+    const ctx = document.getElementById('featureChart').getContext('2d');
+    const labels = Object.keys(features).map(k => k.replace('_', ' '));
+    const values = Object.values(features).map(v => parseFloat(v));
+
+    if (chart) {
+        chart.destroy();
+    }
+
+    chart = new Chart(ctx, {
+        type: 'radar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Normalized Feature Profile',
+                data: values, // In a real app, you might want to normalize these
+                backgroundColor: 'rgba(99, 102, 241, 0.2)',
+                borderColor: 'rgba(99, 102, 241, 1)',
+                borderWidth: 2,
+                pointBackgroundColor: 'rgba(99, 102, 241, 1)'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                r: {
+                    angleLines: { color: 'rgba(255, 255, 255, 0.1)' },
+                    grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                    pointLabels: { color: '#94a3b8' },
+                    ticks: { display: false }
+                }
+            },
+            plugins: {
+                legend: { display: false }
+            }
+        }
+    });
+}
+</script>
+
+</body>
+</html>
