@@ -8,7 +8,4 @@ venv/
 ENV/
 .vscode/
 .idea/
-*.pkl
-*.xlsx
-*.csv
 model_training.ipynb
